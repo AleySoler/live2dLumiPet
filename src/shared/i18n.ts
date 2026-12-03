@@ -355,6 +355,16 @@ const EN: Dict = {
   '表情 {e} · 动作 {m} · 热键 {h} 条': '{e} expressions · {m} motions · {h} hotkeys',
   '参数映射 {n} 条': '{n} parameter mappings',
   '· 本程序不附带任何模型。导入的模型存放在用户数据目录，卸载应用不会删除。': '· No models are bundled. Imported models live in the user data folder and survive uninstalling.',
+  '显示桌宠': 'Show pet',
+  '全局': 'Global',
+  '仅窗口内': 'In-app only',
+  '生效范围': 'Scope',
+  '全局热键会在任何程序里响应，同时也占用了那个按键': 'Global hotkeys work in any app, but they also capture that key',
+  '全局快捷键': 'Global hotkeys',
+  '关掉后，所有热键只在桌宠/控制台窗口获得焦点时响应，打字不再被吞（Shift+S 可以正常输出大写 S）': 'When off, hotkeys only respond while the pet or console window has focus, so typing is no longer swallowed (Shift+S types a capital S again).',
+  '「全局」打开时热键在整个系统生效，但会占用该组合键（例如 Shift+S 会挡住打字时的大写 S）；关掉它就只在本程序窗口内生效，不再抢键。': 'When “Global” is on the hotkey works system-wide but captures that key (e.g. Shift+S blocks typing a capital S); turn it off to keep it inside this app only.',
+  '共 {n} 条热键，当前只在本程序窗口内响应（不占用系统按键）': '{n} hotkeys — currently responding only while this app is focused (system keys are left alone)',
+  '共 {n} 条热键，默认注册为系统级全局热键 —— 桌宠不在前台也能触发': '{n} hotkeys — registered as system-wide global hotkeys by default, so they work while the pet is in the background',
 };
 
 /* ------------------------------------------------------------------ */
@@ -685,6 +695,16 @@ const JA: Dict = {
   '表情 {e} · 动作 {m} · 热键 {h} 条': '表情 {e} · モーション {m} · ホットキー {h} 件',
   '参数映射 {n} 条': 'パラメータ対応 {n} 件',
   '· 本程序不附带任何模型。导入的模型存放在用户数据目录，卸载应用不会删除。': '· 本アプリはモデルを同梱していません。インポートしたモデルはユーザーデータに保存され、アンインストールしても残ります。',
+  '显示桌宠': 'ペットを表示',
+  '全局': 'グローバル',
+  '仅窗口内': 'ウィンドウ内のみ',
+  '生效范围': '適用範囲',
+  '全局热键会在任何程序里响应，同时也占用了那个按键': 'グローバルホットキーはどのアプリでも反応しますが、そのキーを占有します',
+  '全局快捷键': 'グローバルホットキー',
+  '关掉后，所有热键只在桌宠/控制台窗口获得焦点时响应，打字不再被吞（Shift+S 可以正常输出大写 S）': 'オフにすると、ペット／コンソール画面にフォーカスがあるときだけ反応します。文字入力は奪われません（Shift+S で大文字の S が打てます）。',
+  '「全局」打开时热键在整个系统生效，但会占用该组合键（例如 Shift+S 会挡住打字时的大写 S）；关掉它就只在本程序窗口内生效，不再抢键。': '「グローバル」がオンのときはシステム全体で有効ですが、そのキーを占有します（例：Shift+S は大文字 S の入力を妨げます）。オフにすると本アプリ内だけで有効になります。',
+  '共 {n} 条热键，当前只在本程序窗口内响应（不占用系统按键）': 'ホットキー {n} 件 — 現在は本アプリにフォーカスがあるときだけ反応します（システムキーは占有しません）',
+  '共 {n} 条热键，默认注册为系统级全局热键 —— 桌宠不在前台也能触发': 'ホットキー {n} 件 — 既定ではシステム全体のグローバルホットキーとして登録されます',
 };
 
 /* ------------------------------------------------------------------ */

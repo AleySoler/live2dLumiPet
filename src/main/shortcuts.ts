@@ -42,6 +42,12 @@ export class ShortcutManager {
         statuses.push({ id: hk.id, accelerator: acc, ok: false, error: '组合键不完整' });
         continue;
       }
+      // 非全局：不向系统注册，改由窗口的 before-input-event 在焦点内响应。
+      // 这样 Shift+S 这类既是热键、又要用来打字的组合就不会再被系统级吞掉。
+      if (!hk.global) {
+        statuses.push({ id: hk.id, accelerator: acc, ok: true, scope: 'app' });
+        continue;
+      }
       const dup = seen.get(acc.toLowerCase());
       if (dup) {
         statuses.push({ id: hk.id, accelerator: acc, ok: false, error: `与「${dup}」重复` });
@@ -58,12 +64,15 @@ export class ShortcutManager {
       }
       if (ok) this.byAccelerator.set(acc.toLowerCase(), hk.id);
       statuses.push(
-        ok ? { id: hk.id, accelerator: acc, ok: true } : { id: hk.id, accelerator: acc, ok: false, error: '被其他程序占用' },
+        ok
+          ? { id: hk.id, accelerator: acc, ok: true, scope: 'global' }
+          : { id: hk.id, accelerator: acc, ok: false, error: '被其他程序占用', scope: 'global' },
       );
     }
     this.statuses = statuses;
     const bad = statuses.filter((s) => !s.ok && s.error !== '已停用').length;
-    console.log(`[hotkeys] 注册 ${this.byAccelerator.size} 条，异常 ${bad} 条`);
+    const appScope = statuses.filter((s) => s.scope === 'app').length;
+    console.log(`[hotkeys] 注册 ${this.byAccelerator.size} 条（仅窗口内 ${appScope} 条），异常 ${bad} 条`);
     return statuses;
   }
 

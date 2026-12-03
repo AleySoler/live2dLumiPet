@@ -171,10 +171,19 @@ function vtsTriggersToAccelerator(triggers) {
 }
 
 async function prepareModel() {
-  // 本程序不附带任何模型：仓库里没有 assets/model-src 时跳过归一化，
-  // 应用以"无模型模式"启动，由用户自己在「模型」页导入 zip。
-  if (!fs.existsSync(MODEL_SRC)) {
-    log('跳过内置模型（未找到 ' + path.relative(ROOT, MODEL_SRC) + '），应用将以无模型模式启动');
+  // 本程序不附带任何模型。
+  //  - 仓库里没有 assets/model-src 时跳过归一化（公开发布的正常情况）
+  //  - --no-model（或 LUMIPET_NO_MODEL=1）时即使本机有模型源也跳过，
+  //    用于打一个绝对干净的发行包。
+  // 跳过时必须顺手清掉 public/model，否则上一次构建的模型会被 vite 原样拷进 dist，
+  // 表现就是"删掉的内置模型又出现了"。
+  const skip = process.argv.includes('--no-model') || process.env.LUMIPET_NO_MODEL === '1';
+  if (skip || !fs.existsSync(MODEL_SRC)) {
+    await fsp.rm(path.join(ROOT, 'public', 'model'), { recursive: true, force: true });
+    log(
+      (skip ? '按 --no-model 跳过内置模型' : '跳过内置模型（未找到 ' + path.relative(ROOT, MODEL_SRC) + '）') +
+        '，并已清空 public/model，应用将以无模型模式启动',
+    );
     return false;
   }
   const vts = await readJson(path.join(MODEL_SRC, '大肥鱼.vtube.json'));

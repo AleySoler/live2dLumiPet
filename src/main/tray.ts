@@ -23,7 +23,7 @@ export class TrayController {
   buildMenu() {
     const cfg = this.config.get();
     const visible = this.windows.isPetVisible();
-    return Menu.buildFromTemplate([
+    const menu = Menu.buildFromTemplate([
       { label: t('live2dLumiPet（lLP）'), enabled: false },
       { type: 'separator' },
       {
@@ -31,7 +31,11 @@ export class TrayController {
         click: () => this.windows.createControl(),
       },
       {
-        label: visible ? t('隐藏桌宠') : t('显示桌宠'),
+        // 用勾选态表示桌宠当前可见，和下面几项保持一致；
+        // 之前是动态改文字，菜单不重建时会出现明明显示了还写着显示桌宠。
+        label: t('显示桌宠'),
+        type: 'checkbox',
+        checked: visible,
         click: () => this.windows.togglePet(),
       },
       {
@@ -53,6 +57,14 @@ export class TrayController {
         checked: cfg.pet.alwaysOnTop,
         click: (item) => this.config.update({ pet: { alwaysOnTop: item.checked } }),
       },
+      {
+        // 与控制台「快捷键 → 生效范围」共用 misc.hotkeysGlobal。
+        // 关掉后热键只在桌宠/控制台窗口内响应，不再抢占系统按键（Shift+S 能正常打大写 S）。
+        label: t('全局快捷键'),
+        type: 'checkbox',
+        checked: cfg.misc.hotkeysGlobal !== false,
+        click: (item) => this.config.update({ misc: { hotkeysGlobal: item.checked } }),
+      },
       { type: 'separator' },
       {
         label: t('缩放'),
@@ -70,6 +82,12 @@ export class TrayController {
       { type: 'separator' },
       { label: t('退出'), click: () => app.quit() },
     ]);
+    // 排查用：--logtray 把菜单结构打到控制台，方便核对勾选态
+    if (process.argv.includes('--logtray')) {
+      const dump = menu.items.map((i) => ({ label: i.label, type: i.type, checked: i.type === 'checkbox' ? i.checked : undefined }));
+      console.log('[tray] ' + JSON.stringify(dump));
+    }
+    return menu;
   }
 
   private bumpScale(factor: number) {

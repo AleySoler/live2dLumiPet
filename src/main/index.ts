@@ -101,7 +101,14 @@ async function bootstrap() {
     windows.broadcast('config:changed', config.get());
     windows.applyPetConfig();
     tray.refresh();
-    if (!patch || 'hotkeys' in patch || 'customHotkeys' in patch) {
+    // 注意：misc.hotkeysGlobal 也会改变热键的注册范围 —— 之前漏了这一条，
+    // 导致关掉「全局快捷键」后，旧的系统级注册没有释放，按键仍然被占用。
+    const touchesHotkeyConfig =
+      !patch ||
+      'hotkeys' in patch ||
+      'customHotkeys' in patch ||
+      (patch.misc && 'hotkeysGlobal' in patch.misc);
+    if (touchesHotkeyConfig) {
       shortcuts.apply();
       windows.sendToControl('hotkeys:status', shortcuts.getStatuses());
     }
@@ -139,6 +146,14 @@ async function bootstrap() {
   ctx.shortcuts = shortcuts;
   ctx.tray = tray;
 
+  // 桌宠显示/隐藏后刷新托盘菜单，勾选态才不会停在旧值
+  windows.onPetVisibilityChange = () => tray.refresh();
+  // 窗口内热键（快捷键页里取消「全局」的那些）走同一套触发逻辑
+  windows.onLocalHotkey = (id: string) => {
+    console.log('[hotkey] fired (窗口内)', id, new Date().toISOString());
+    fireHotkeyForShortcut(ctx as any, id);
+  };
+
   // 唯一入口：无论配置从哪改（控制台 IPC / 托盘 / 快捷键），都在这里统一落地
   config.on('changed', (_cfg: unknown, patch: unknown) => applyConfigChange(patch));
 
@@ -146,6 +161,41 @@ async function bootstrap() {
   shortcuts.apply();
   tray.ensure();
   applyLoginItem();
+
+  // 诊断用：--toggle-hotkeys 在运行中关/开「全局快捷键」，验证系统级注册是否真的释放
+  if (process.argv.includes('--toggle-hotkeys')) {
+    setTimeout(() => {
+      console.log('[diag] 关闭全局热键');
+      config.update({ misc: { hotkeysGlobal: false } });
+    }, 4000);
+    setTimeout(() => {
+      console.log('[diag] 恢复全局热键');
+      config.update({ misc: { hotkeysGlobal: true } });
+    }, 9000);
+  }
+
+  // 诊断用：--import-activate <zip> 走与「模型」页导入完全相同的代码路径，
+  // 用于验证无模型时导入后状态是否立刻更新（不需要点文件对话框）
+  const iaIdx = process.argv.indexOf('--import-activate');
+  if (iaIdx > 0 && process.argv[iaIdx + 1]) {
+    const { importModelFromPath } = await import('./ipc');
+    try {
+      const r = await importModelFromPath(ctx as any, process.argv[iaIdx + 1]);
+      console.log(
+        'IMPORT_ACTIVATE ' +
+          JSON.stringify({
+            id: r.id,
+            activated: r.activated,
+            hadNoModel: r.hadNoModel,
+            modelId: config.get().modelId,
+            enabled: config.get().misc.modelEnabled,
+            models: listModels().length,
+          }),
+      );
+    } catch (err) {
+      console.error('IMPORT_ACTIVATE_FAIL', (err as Error).message);
+    }
+  }
 
   app.on('will-quit', () => shortcuts.dispose());
 

@@ -75,6 +75,7 @@ export function createDefaultConfig(manifest: ModelManifest): AppConfig {
       maskResolution: 1024,
       petFpsCap: 60,
       showDebugOverlay: false,
+      hotkeysGlobal: true,
     },
   };
 }
@@ -140,6 +141,7 @@ export function effectiveHotkeys(manifest: ModelManifest, config: AppConfig): Re
       duration: hk.duration,
       accelerator: b ? b.accelerator : hk.defaultAccelerator,
       enabled: b ? b.enabled : true,
+      global: globalOf(config, b),
       source: 'vts',
       vtsTriggers: hk.vtsTriggers,
     });
@@ -155,6 +157,7 @@ export function effectiveHotkeys(manifest: ModelManifest, config: AppConfig): Re
       duration: 0,
       accelerator: c.accelerator,
       enabled: c.enabled,
+      global: globalOf(config, c),
       source: 'custom',
     });
   }
@@ -167,4 +170,13 @@ export function isCustomHotkeyValid(hk: CustomHotkey, manifest: ModelManifest): 
   if (!hk.assetId) return false;
   if (hk.kind === 'expression') return manifest.expressions.some((e) => e.id === hk.assetId);
   return manifest.motions.some((m) => m.id === hk.assetId);
+}
+
+/**
+ * 一条热键最终是不是全局：
+ * 总开关 misc.hotkeysGlobal 关掉时全部降级为窗口内；否则看单条设置（缺省 true）。
+ */
+function globalOf(config: AppConfig, b: { global?: boolean } | undefined): boolean {
+  if (config.misc?.hotkeysGlobal === false) return false;
+  return b?.global !== false;
 }

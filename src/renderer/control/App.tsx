@@ -486,7 +486,9 @@ function Hotkeys(props: {
       <h1>{t('快捷键')}</h1>
       <p className="sub">
         {manifest.hotkeys.length > 0
-          ? t('共 {n} 条热键，全部注册为系统级全局热键 —— 桌宠不在前台也能触发', { n: manifest.hotkeys.length })
+          ? config.misc.hotkeysGlobal === false
+            ? t('共 {n} 条热键，当前只在本程序窗口内响应（不占用系统按键）', { n: manifest.hotkeys.length })
+            : t('共 {n} 条热键，默认注册为系统级全局热键 —— 桌宠不在前台也能触发', { n: manifest.hotkeys.length })
           : t('当前模型没有可用的热键，可在下方「新增自定义热键」里把任意表情/动作绑到按键')}
         {manifest.vtsModelId
           ? t('。绑定关系来自模型附带的 VTube Studio 配置（.vtube.json），已按原样保留')
@@ -494,6 +496,18 @@ function Hotkeys(props: {
             ? t('。该模型没有 VTube Studio 配置，按键是按表情自动分配的，可逐条改绑')
             : ''}
       </p>
+
+      <Card title={t('生效范围')} hint={t('全局热键会在任何程序里响应，同时也占用了那个按键')}>
+        <Row
+          label={t('全局快捷键')}
+          desc={t('关掉后，所有热键只在桌宠/控制台窗口获得焦点时响应，打字不再被吞（Shift+S 可以正常输出大写 S）')}
+        >
+          <Toggle
+            on={config.misc.hotkeysGlobal !== false}
+            onChange={(v) => void patch({ misc: { hotkeysGlobal: v } })}
+          />
+        </Row>
+      </Card>
 
       <Card
         title={t('绑定列表')}
@@ -518,6 +532,7 @@ function Hotkeys(props: {
                 <th style={{ width: 70 }}>{t('类型')}</th>
                 <th style={{ width: 92 }}>{t('VTS 原键')}</th>
                 <th style={{ width: 170 }}>{t('当前绑定')}</th>
+                <th style={{ width: 64 }}>{t('全局')}</th>
                 <th style={{ width: 110 }}>{t('状态')}</th>
                 <th style={{ width: 130 }}>{t('操作')}</th>
               </tr>
@@ -567,7 +582,24 @@ function Hotkeys(props: {
                       </span>
                     </td>
                     <td>
-                      {st?.ok ? (
+                      <Toggle
+                        on={h.global}
+                        disabled={config.misc.hotkeysGlobal === false}
+                        onChange={(v) => {
+                          if (h.source === 'vts') void patch({ hotkeys: { [h.id]: { global: v } } as never });
+                          else {
+                            const next = (config.customHotkeys ?? []).map((c) =>
+                              c.id === h.id ? { ...c, global: v } : c,
+                            );
+                            void patch({ customHotkeys: next });
+                          }
+                        }}
+                      />
+                    </td>
+                    <td>
+                      {st?.scope === 'app' ? (
+                        <Badge kind="clr">{t('仅窗口内')}</Badge>
+                      ) : st?.ok ? (
                         <Badge kind="ok">{t('已注册')}</Badge>
                       ) : (
                         <span className="mono" style={{ color: 'var(--warn)' }}>
@@ -596,6 +628,8 @@ function Hotkeys(props: {
         </div>
         <div className="note">
           {t('点击「当前绑定」里的按键框，然后按下新的组合键即可改绑。Esc 取消。若显示「被其他程序占用」，说明该组合被别的软件（或另一个输入法）抢走了，换一个即可。')}
+          <br />
+          {t('「全局」打开时热键在整个系统生效，但会占用该组合键（例如 Shift+S 会挡住打字时的大写 S）；关掉它就只在本程序窗口内生效，不再抢键。')}
         </div>
       </Card>
 

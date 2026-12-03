@@ -3,6 +3,8 @@ import path from 'node:path';
 import { app } from 'electron';
 import type { ConfigStore } from './store';
 import { t } from '../shared/i18n';
+import { effectiveHotkeys } from '../shared/config';
+import { matchAccelerator } from '../shared/hotkeys';
 
 const PRELOAD = () => path.join(app.getAppPath(), 'dist', 'preload', 'index.js');
 /** 排查用：`--opaque` 用不透明背景启动桌宠窗口，验证窗口层级/显示是否正常 */
@@ -51,6 +53,11 @@ export class WindowManager {
   private ignoringMouse = false;
   private cursorTimer: NodeJS.Timeout | null = null;
   private lastCursor = { x: -1, y: -1 };
+  /** 窗口内热键（global=false）触发回调，由 index.ts 注入 */
+  onLocalHotkey: ((id: string) => void) | null = null;
+  /** 桌宠显示/隐藏变化回调（托盘菜单要跟着刷新勾选态） */
+  onPetVisibilityChange: (() => void) | null = null;
+  private topmostTimer: NodeJS.Timeout | null = null;
 
   constructor(private config: ConfigStore) {}
 
@@ -148,6 +155,18 @@ export class WindowManager {
     win.setOpacity(cfg.opacity);
 
     forwardConsole(win, 'pet');
+    this.attachLocalHotkeys(win);
+    win.on('show', () => {
+      // 刚开机 / 被别的程序抢过置顶时，show 之后强制刷一次 Z 序。
+      // 再补一次延迟刷新：show 的同一帧窗口可能还没真正映射到屏幕，立刻设置会被丢掉。
+      this.reassertTopmost();
+      setTimeout(() => this.reassertTopmost(), 150);
+      this.onPetVisibilityChange?.();
+    });
+    win.on('hide', () => this.onPetVisibilityChange?.());
+    win.on('blur', () => {
+      if (this.config.get().pet.alwaysOnTop) this.reassertTopmost();
+    });
     win.once('ready-to-show', () => {
       win.showInactive();
     });
@@ -168,6 +187,7 @@ export class WindowManager {
     win.on('closed', () => {
       this.pet = null;
       this.stopCursorPolling();
+      this.stopTopmostGuard();
     });
 
     // 阻止页面内跳转/新窗口
@@ -181,6 +201,7 @@ export class WindowManager {
     // 一律从"忽略鼠标"起步，避免窗口一出现就挡住点击；鼠标控制开启时由渲染层逐像素接管
     this.setIgnoreMouse(true);
     this.startCursorPolling();
+    this.startTopmostGuard();
     return win;
   }
 
@@ -221,6 +242,7 @@ export class WindowManager {
       },
     });
     forwardConsole(win, 'control');
+    this.attachLocalHotkeys(win);
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
       this.control = null;
@@ -235,6 +257,61 @@ export class WindowManager {
   }
 
   /* -------------------------------------------------------------- */
+  /**
+   * 窗口内热键：global=false 的热键不注册到系统，改由窗口自己接键。
+   * 好处是 Shift+S 这类既是热键、又是打字键的组合不再被全局吞掉，
+   * 代价是只有桌宠/控制台窗口获得焦点时才会触发。
+   */
+  private attachLocalHotkeys(win: BrowserWindow) {
+    win.webContents.on('before-input-event', (event: any, input: any) => {
+      if (input?.type !== 'keyDown') return;
+      if (!this.onLocalHotkey) return;
+      const list = effectiveHotkeys(this.config.getManifest(), this.config.get());
+      const hit = list.find((h) => h.enabled && h.accelerator && !h.global && matchAccelerator(h.accelerator, input));
+      if (!hit) return;
+      event.preventDefault();
+      this.onLocalHotkey(hit.id);
+    });
+  }
+
+  /**
+   * 强制刷新置顶。
+   *
+   * 需求背景：开机自启时窗口往往在 explorer 还没准备好之前就创建完，
+   * 这一版 Windows 会把 topmost 标记丢掉，表现为刚开机不置顶，开关一次就好。
+   * 先 false 再 true 能重新把窗口提到 z 序最前；再配一个低频守卫兜底。
+   */
+  reassertTopmost() {
+    if (!this.pet || this.pet.isDestroyed()) return;
+    const on = this.config.get().pet.alwaysOnTop;
+    if (!on) {
+      if (this.pet.isAlwaysOnTop()) this.pet.setAlwaysOnTop(false);
+      return;
+    }
+    this.pet.setAlwaysOnTop(false);
+    this.pet.setAlwaysOnTop(true);
+  }
+
+  private startTopmostGuard() {
+    if (this.topmostTimer) return;
+    this.topmostTimer = setInterval(() => {
+      if (!this.pet || this.pet.isDestroyed()) return;
+      if (!this.config.get().pet.alwaysOnTop) return;
+      if (process.argv.includes('--logtopmost')) {
+        console.log('[pet] topmost =', this.pet.isAlwaysOnTop(), '@', new Date().toISOString());
+      }
+      if (!this.pet.isAlwaysOnTop()) {
+        console.log('[pet] 检测到置顶丢失，重新应用 alwaysOnTop');
+        this.reassertTopmost();
+      }
+    }, 3000);
+  }
+
+  private stopTopmostGuard() {
+    if (this.topmostTimer) clearInterval(this.topmostTimer);
+    this.topmostTimer = null;
+  }
+
   setIgnoreMouse(ignore: boolean) {
     if (!this.pet || this.pet.isDestroyed()) return;
     if (this.ignoringMouse === ignore) return;
@@ -336,6 +413,7 @@ export class WindowManager {
   showPet() {
     if (!this.pet || this.pet.isDestroyed()) this.createPet();
     this.pet?.showInactive();
+    this.reassertTopmost();
   }
 
   hidePet() {

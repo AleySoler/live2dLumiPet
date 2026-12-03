@@ -33,6 +33,14 @@ async function main() {
   const dist = path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'renderer', 'pet.html'))) {
     throw new Error('缺少构建产物，请先执行 npm run build');
+// 项目不附带任何模型：打包前把 dist 里的模型目录清掉，避免"删掉的内置模型又出现在发行包里"。
+// 本地开发仍可通过 npm run build 把自备模型放进 dist（只在开发时用）。
+const distModel = path.join(ROOT, 'dist', 'renderer', 'model');
+if (fs.existsSync(distModel)) {
+  await fsp.rm(distModel, { recursive: true, force: true });
+  console.log('[package] 已从产物中移除内置模型（项目不附带模型；本地开发请用 npm run build 自行恢复）');
+}
+
   }
   const electronDist = path.join(ROOT, 'node_modules', 'electron', 'dist');
   if (!fs.existsSync(electronDist)) {

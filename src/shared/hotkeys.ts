@@ -145,3 +145,85 @@ export function looksValidAccelerator(acc: string): boolean {
   const keys = parts.filter((p) => !MODIFIER_ORDER.includes(p));
   return keys.length === 1;
 }
+
+/* ------------------------------------------------------------------ */
+/* 窗口内热键匹配（不注册 globalShortcut 时用）                        */
+/* ------------------------------------------------------------------ */
+
+/** Electron `before-input-event` 的 input 字段子集 */
+export interface InputLike {
+  key: string;
+  code: string;
+  control: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+}
+
+const TOKEN_CODES: Record<string, string[]> = {
+  Space: ['Space'],
+  Tab: ['Tab'],
+  Return: ['Enter', 'NumpadEnter'],
+  Enter: ['Enter', 'NumpadEnter'],
+  Backspace: ['Backspace'],
+  Delete: ['Delete'],
+  Insert: ['Insert'],
+  Escape: ['Escape'],
+  Up: ['ArrowUp'],
+  Down: ['ArrowDown'],
+  Left: ['ArrowLeft'],
+  Right: ['ArrowRight'],
+  Home: ['Home'],
+  End: ['End'],
+  PageUp: ['PageUp'],
+  PageDown: ['PageDown'],
+  '`': ['Backquote'],
+  '-': ['Minus'],
+  '=': ['Equal'],
+  '[': ['BracketLeft'],
+  ']': ['BracketRight'],
+  '\\': ['Backslash'],
+  ';': ['Semicolon'],
+  "'": ['Quote'],
+  ',': ['Comma'],
+  '.': ['Period'],
+  '/': ['Slash'],
+};
+
+function tokenToCodes(token: string): string[] {
+  if (/^[A-Za-z]$/.test(token)) return ['Key' + token.toUpperCase()];
+  if (/^[0-9]$/.test(token)) return ['Digit' + token];
+  if (/^num[0-9]$/.test(token)) return ['Numpad' + token.slice(3)];
+  const numpad: Record<string, string> = {
+    numadd: 'NumpadAdd',
+    numsub: 'NumpadSubtract',
+    nummult: 'NumpadMultiply',
+    numdiv: 'NumpadDivide',
+    numdec: 'NumpadDecimal',
+  };
+  if (numpad[token]) return [numpad[token]];
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(token)) return [token];
+  return TOKEN_CODES[token] ?? [];
+}
+
+/**
+ * 判断一个键盘事件是否命中某条 accelerator。
+ * 优先用 `code` 比较（不受输入法、大小写、键盘布局影响），
+ * 命中不了再退回比较 `key` 文本。
+ */
+export function matchAccelerator(acc: string, input: InputLike): boolean {
+  const parts = acceleratorToParts(acc);
+  if (!parts.length) return false;
+  if (parts.includes('Ctrl') !== !!input.control) return false;
+  if (parts.includes('Alt') !== !!input.alt) return false;
+  if (parts.includes('Shift') !== !!input.shift) return false;
+  if (parts.includes('Super') !== !!input.meta) return false;
+
+  const keys = parts.filter((p) => !MODIFIER_ORDER.includes(p));
+  if (keys.length !== 1) return false;
+  const token = keys[0];
+
+  const codes = tokenToCodes(token);
+  if (codes.length && input.code && codes.includes(input.code)) return true;
+  return (input.key || '').toUpperCase() === token.toUpperCase();
+}

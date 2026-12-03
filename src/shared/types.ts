@@ -128,6 +128,12 @@ export interface TrackingConfig {
 export interface HotkeyBinding {
   enabled: boolean;
   accelerator: string | null;
+  /**
+   * 是否注册为系统级全局热键（默认 true）。
+   * false = 只在桌宠/控制台窗口获得焦点时响应，不抢系统按键。
+   * 例：Shift+S 既是模型热键、又是打大写 S 的键，设为 false 就不再吞键。
+   */
+  global?: boolean;
 }
 
 /** 用户自建热键（可绑定模型库里的任意表情/动作） */
@@ -138,6 +144,8 @@ export interface CustomHotkey {
   assetId: string | null;
   accelerator: string | null;
   enabled: boolean;
+  /** 是否全局生效（默认 true；false = 仅本程序窗口内） */
+  global?: boolean;
 }
 
 /** 统一解析后的热键（manifest 内置 + 用户自建） */
@@ -151,6 +159,8 @@ export interface ResolvedHotkey {
   duration: number;
   accelerator: string | null;
   enabled: boolean;
+  /** 解析后的实际作用范围（已被总开关 misc.hotkeysGlobal 折算过） */
+  global: boolean;
   source: 'vts' | 'custom';
   vtsTriggers?: { t1: string; t2: string; t3: string };
 }
@@ -182,6 +192,12 @@ export interface MiscConfig {
   maskResolution: number;
   petFpsCap: number;
   showDebugOverlay: boolean;
+  /**
+   * 热键总开关（全局）。
+   * true（默认）= 注册成系统级全局热键，桌宠不在前台也能触发；
+   * false = 只在桌宠/控制台窗口内响应，不会抢走系统按键（打字不再被吞）。
+   */
+  hotkeysGlobal: boolean;
 }
 
 export interface AppConfig {
@@ -255,4 +271,6 @@ export interface HotkeyStatus {
   accelerator: string | null;
   ok: boolean;
   error?: string;
+  /** global=系统级；app=仅本程序窗口内 */
+  scope?: 'global' | 'app';
 }

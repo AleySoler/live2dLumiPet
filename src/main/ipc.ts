@@ -102,21 +102,7 @@ export function registerIpc(ctx: Ctx) {
       properties: ['openFile'],
     });
     if (picked.canceled || !picked.filePaths.length) return null;
-    const result = await importModelZip(picked.filePaths[0]);
-    // 之前处于无模型模式的话，导入后直接启用它，用户不用再点一次「使用」
-    if (config.get().modelId === NO_MODEL_ID) {
-      config.useModel(result.manifest.id, result.manifest);
-      config.update({ misc: { modelEnabled: true } });
-      windows.sendToPet('ui:command', 'reload-model');
-      windows.sendToControl('config:changed', config.get());
-      pushBoot();
-    }
-    return {
-      id: result.manifest.id,
-      name: result.manifest.name,
-      warnings: result.warnings,
-      counts: result.manifest.counts,
-    };
+    return importModelFromPath(ctx, picked.filePaths[0]);
   });
 
   ipcMain.handle('models:delete', async (_e, id: string) => {
@@ -227,4 +213,52 @@ function fireHotkeyById(ctx: Ctx, id: string) {
 
 export function fireHotkeyForShortcut(ctx: Ctx, id: string) {
   fireHotkeyById(ctx, id);
+}
+
+/**
+ * 导入并（必要时）启用模型。IPC 的「选择 zip 导入」与命令行 --import-activate
+ * 共用这一份实现，避免两条路径行为不一致。
+ */
+export async function importModelFromPath(ctx: Ctx, filePath: string) {
+  const { config, windows } = ctx;
+  const bootFor = (): BootInfo => {
+    const manifest = config.getManifest();
+    const model = resolveModel(config.get().modelId);
+    return {
+      mode: 'control',
+      config: config.get(),
+      manifest,
+      modelBase: model.urlBase,
+      appVersion: app.getVersion(),
+      assetRoot: rendererRoot(),
+      modelsDir: userModelsDir(),
+      hasModel: listModels().length > 0,
+      platform: process.platform,
+    };
+  };
+  /**
+   * 必须在导入之前判断当前是不是没有任何模型。
+   *
+   * 早先用的是 config.get().modelId === NO_MODEL_ID，但无模型模式启动时
+   * 配置里往往还留着上一次的 modelId（比如某个已被删掉的 id），并不等于 NO_MODEL_ID，
+   * 于是导入后既不自动启用、也不 pushBoot —— 界面一直停在「暂无模型」，重启才恢复。
+   */
+  const hadNoModel = listModels().length === 0;
+  const result = await importModelZip(filePath);
+  const activated = hadNoModel || config.get().modelId === NO_MODEL_ID;
+  if (activated) {
+    config.useModel(result.manifest.id, result.manifest);
+    config.update({ misc: { modelEnabled: true } });
+    windows.sendToPet('ui:command', 'reload-model');
+  }
+  windows.sendToControl('config:changed', config.get());
+  windows.sendToControl('app:boot', bootFor());
+  return {
+    id: result.manifest.id,
+    name: result.manifest.name,
+    warnings: result.warnings,
+    counts: result.manifest.counts,
+    activated,
+    hadNoModel,
+  };
 }
