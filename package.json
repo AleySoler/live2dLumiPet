@@ -1,7 +1,7 @@
 {
   "name": "live2dlumipet",
   "productName": "live2dLumiPet",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "live2dLumiPet（简称 lLP）桌宠：把 Live2D 模型的精准驾驭（面部捕捉 + 全局热键）与桌面驻留合二为一，支持导入自定义模型",
   "private": true,
   "main": "dist/main/index.js",
